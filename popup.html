@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Glossy - WhatsApp Order Linker</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <div>
+          <h1>Glossy × WhatsApp</h1>
+          <p class="subtitle">Vínculos rápidos a órdenes</p>
+        </div>
+        <span class="badge" id="count-badge">0</span>
+      </header>
+
+      <section class="settings-card">
+        <label class="field">
+          <span>URL base de Glossy</span>
+          <input
+            type="text"
+            id="base-url-input"
+            placeholder="http://172.16.239.129:4200"
+          />
+        </label>
+        <label class="checkbox-field">
+          <input type="checkbox" id="reuse-tab-checkbox" />
+          <span>Reutilizar la pestaña abierta de Glossy</span>
+        </label>
+        <div class="settings-footer">
+          <span class="status-msg" id="save-status"></span>
+          <button type="button" id="save-settings-btn" class="btn-primary">Guardar</button>
+        </div>
+      </section>
+
+      <section class="shalom-card">
+        <div class="shalom-header">
+          <div>
+            <div class="shalom-title">Shalom Pro</div>
+            <div class="shalom-desc">Envía tu sesión activa al Web Manager</div>
+          </div>
+          <button type="button" id="sync-shalom-btn" class="btn-shalom">Sincronizar</button>
+        </div>
+        <div class="shalom-status" id="shalom-status"></div>
+      </section>
+
+      <section class="links-section">
+        <div class="links-toolbar">
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Buscar cliente, teléfono u orden..."
+          />
+        </div>
+        <div id="links-list" class="links-list"></div>
+      </section>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
