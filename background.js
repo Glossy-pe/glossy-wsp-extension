@@ -107,6 +107,17 @@ async function getOpenOrderTabs() {
   return orders;
 }
 
+function isPrivateOrLocalHost(hostname) {
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.endsWith('.local') ||
+    /^10\./.test(hostname) ||
+    /^192\.168\./.test(hostname) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+  );
+}
+
 async function resolveGlossyAuthContext() {
   const settings = await getSettings();
   let preferredOrigin = '';
@@ -118,28 +129,37 @@ async function resolveGlossyAuthContext() {
 
   const tabs = await chrome.tabs.query({});
   const candidateTabs = tabs.filter((t) => {
-    if (!t.url) return false;
+    if (!t.url || t.id == null) return false;
     try {
       const u = new URL(t.url);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
       return (
         (preferredOrigin && u.origin === preferredOrigin) ||
         u.hostname === 'glossy.mimarca.pe' ||
         u.hostname === 'glossy-web.mimarca.pe' ||
-        u.hostname === 'localhost' ||
-        u.hostname === '127.0.0.1'
+        u.hostname.endsWith('.mimarca.pe') ||
+        (isPrivateOrLocalHost(u.hostname) && (u.pathname.startsWith('/manager') || u.port === '4200'))
       );
     } catch {
       return false;
     }
   });
 
-  // Prefer tab matching configured baseUrl first
-  candidateTabs.sort((a, b) => {
-    const aMatch = preferredOrigin && a.url.startsWith(preferredOrigin) ? 0 : 1;
-    const bMatch = preferredOrigin && b.url.startsWith(preferredOrigin) ? 0 : 1;
-    return aMatch - bMatch;
-  });
+  // Prioritize: 1) active Glossy tab, 2) preferredOrigin (settings.baseUrl), 3) glossy.mimarca.pe, 4) others
+  const scoreTab = (t) => {
+    try {
+      const u = new URL(t.url);
+      if (t.active) return 0;
+      if (preferredOrigin && u.origin === preferredOrigin) return 1;
+      if (u.hostname === 'glossy.mimarca.pe') return 2;
+      return 3;
+    } catch {
+      return 9;
+    }
+  };
+  candidateTabs.sort((a, b) => scoreTab(a) - scoreTab(b));
 
+  let lastScriptError = null;
   for (const tab of candidateTabs) {
     try {
       const results = await chrome.scripting.executeScript({
@@ -158,14 +178,29 @@ async function resolveGlossyAuthContext() {
       const token = results?.[0]?.result;
       if (token) {
         const u = new URL(tab.url);
-        return { token, tabOrigin: u.origin, hostname: u.hostname };
+        return { ok: true, token, tabOrigin: u.origin, hostname: u.hostname };
       }
-    } catch {
-      // Ignore tabs we cannot script
+    } catch (err) {
+      lastScriptError = String(err);
     }
   }
 
-  return null;
+  if (candidateTabs.length === 0) {
+    return {
+      ok: false,
+      error: 'No encontré ninguna pestaña abierta de Glossy Manager. Abre glossy.mimarca.pe/manager e intenta de nuevo.',
+    };
+  }
+  if (lastScriptError) {
+    return {
+      ok: false,
+      error: `Sin permiso para leer la pestaña de Glossy (${lastScriptError}). Recarga la extensión en chrome://extensions.`,
+    };
+  }
+  return {
+    ok: false,
+    error: 'Encontré tu pestaña de Glossy, pero no tiene sesión de Manager activa. Inicia sesión en /manager/login.',
+  };
 }
 
 function buildBackendEndpoints(tabOrigin, hostname) {
@@ -205,11 +240,8 @@ async function syncShalomSession() {
   }
 
   const authCtx = await resolveGlossyAuthContext();
-  if (!authCtx) {
-    return {
-      ok: false,
-      error: 'Abre tu Glossy Manager (con sesión iniciada) en una pestaña y vuelve a intentar.',
-    };
+  if (!authCtx.ok) {
+    return { ok: false, error: authCtx.error };
   }
 
   const endpoints = buildBackendEndpoints(authCtx.tabOrigin, authCtx.hostname);

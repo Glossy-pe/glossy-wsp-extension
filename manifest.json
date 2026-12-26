@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Glossy - WhatsApp Order Linker",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Vincula chats de WhatsApp Web con órdenes de Glossy y sincroniza la sesión de Shalom Pro en 1 clic.",
   "permissions": [
     "storage",
@@ -11,13 +11,8 @@
   ],
   "host_permissions": [
     "https://*.shalom.pe/*",
-    "https://glossy.mimarca.pe/*",
-    "https://glossy-web.mimarca.pe/*",
-    "https://glossy-backend-server.mimarca.pe/*",
-    "http://localhost:*/*",
-    "http://127.0.0.1:*/*",
-    "http://172.16.*/*",
-    "http://192.168.*/*"
+    "https://*.mimarca.pe/*",
+    "http://*/*"
   ],
   "background": {
     "service_worker": "background.js"
